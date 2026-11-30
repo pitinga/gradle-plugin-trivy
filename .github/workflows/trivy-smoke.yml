@@ -2,6 +2,7 @@ name: Trivy installer integration smoke
 
 on:
   workflow_dispatch:
+  pull_request:
   push:
     paths:
       - '.github/workflows/trivy-smoke.yml'
@@ -40,7 +41,7 @@ jobs:
           }
           trivy {
               preferInstalled = false
-              version = '0.76.2'
+              trivyVersion = '0.76.2'
           }
           '@ | Set-Content -Encoding utf8 smoke/build.gradle
       - name: Download Trivy and verify trivyInstall version header
@@ -56,6 +57,14 @@ jobs:
           if ($log -notmatch '(?m)^Trivy CLI\s*:\s*0\.76\.2') { throw 'Expected real Trivy CLI 0.76.2 in trivyInstall header' }
           if ($log -notmatch '(?m)^Gradle\s*:\s*9\.9\.0') { throw 'Expected Gradle version in header' }
           if ($log -notmatch '(?m)^Java\s*:\s*17') { throw 'Expected Java version in header' }
+      - name: Check native CLI parameter contract
+        shell: pwsh
+        run: |
+          $cache = if ($env:GRADLE_USER_HOME) { $env:GRADLE_USER_HOME } else { Join-Path $HOME '.gradle' }
+          $name = if ($IsWindows) { 'trivy.exe' } else { 'trivy' }
+          $binary = Get-ChildItem (Join-Path $cache 'trivy/0.76.2') -Recurse -File -Filter $name | Select-Object -First 1
+          if (-not $binary) { throw 'Verified Trivy binary not found' }
+          pwsh -File scripts/Test-TrivyParameterContract.ps1 -Executable $binary.FullName
       - name: Reuse configuration cache without project access warnings
         run: gradle -p smoke trivyInstall --no-daemon --warning-mode all --configuration-cache
       - name: Default scan builds JAR and verifies plugin and CLI versions
@@ -71,7 +80,7 @@ jobs:
           if ($log -notmatch '(?m)^Trivy CLI\s*:\s*0\.76\.2') { throw 'Expected real Trivy CLI 0.76.2 in scan header' }
           if (-not $log.Contains('Scanning artifact with Trivy:')) { throw 'Default JAR scan must remain enabled' }
       - name: Explicit project directory scan using trivy fs .
-        run: gradle -p smoke trivy '-PtrivyScanMode=fs' '-PtrivyTarget=.' --no-daemon --warning-mode all --configuration-cache --stacktrace
+        run: gradle -p smoke trivy '-PtrivyCommand=fs' '-PtrivyTarget=.' --no-daemon --warning-mode all --configuration-cache --stacktrace
       - name: Explicit project directory scan using trivy rootfs .
         run: gradle -p smoke trivy '-PtrivyTarget=.' --no-daemon --warning-mode all --configuration-cache --stacktrace
       - name: Explicit single JAR scan with rootfs

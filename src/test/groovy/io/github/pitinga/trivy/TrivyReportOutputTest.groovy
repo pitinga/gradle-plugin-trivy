@@ -77,9 +77,7 @@ class TrivyReportOutputTest {
         assertEquals(new File(root, 'build/reports/result.json'),
             TrivyReportOutput.destination(root, 'build/reports/result.json'))
         assertEquals(root, TrivyReportOutput.destination(root, root.absolutePath))
-        assertThrows(GradleException) {
-            TrivyReportOutput.destination(root, 'plugin=unexpected')
-        }
+        assertNull(TrivyReportOutput.destination(root, 'plugin=unexpected'))
         File file = tempDir.resolve('nested/trivy.json').toFile()
         byte[] bytes = '{"note":"ação","box":"┌"}'.getBytes('UTF-8')
         TrivyReportOutput.saveExactBytes(file, bytes)

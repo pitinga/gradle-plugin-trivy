@@ -7,7 +7,7 @@ class TrivyInstallerTest {
     @Test
     void usesLatestStableTrivyByDefaultWhilePreferringPath() {
         def settings = new TrivyExtension()
-        assertEquals('latest', settings.version)
+        assertEquals('latest', settings.trivyVersion)
         assertTrue(settings.preferInstalled)
         assertTrue(settings.autoInstall)
     }
@@ -37,5 +37,21 @@ class TrivyInstallerTest {
         assertThrows(RuntimeException) {
             TrivyInstaller.archiveName('0.76.2', 'windows-arm64')
         }
+    }
+    @Test
+    void rejectsTamperedOrLegacyCache() {
+        def dir = java.nio.file.Files.createTempDirectory('trivy-cache-test')
+        try {
+            def bin = dir.resolve('trivy')
+            def marker = dir.resolve('.verified')
+            java.nio.file.Files.writeString(bin, 'original')
+            String hash = java.security.MessageDigest.getInstance('SHA-256').digest('original'.getBytes('UTF-8')).encodeHex().toString()
+            java.nio.file.Files.writeString(marker, hash)
+            assertTrue(TrivyInstaller.verified(dir, bin))
+            java.nio.file.Files.writeString(bin, 'modified')
+            assertFalse(TrivyInstaller.verified(dir, bin))
+            java.nio.file.Files.writeString(marker, hash + ' archive.tar.gz')
+            assertFalse(TrivyInstaller.verified(dir, bin))
+        } finally { dir.toFile().deleteDir() }
     }
 }

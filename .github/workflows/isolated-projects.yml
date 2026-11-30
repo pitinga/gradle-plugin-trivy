@@ -60,7 +60,7 @@ jobs:
           }
           trivy {
               target = '.'
-              scanMode = 'fs'
+              command = 'fs'
               skipDirs = ['.gradle/trivy']
           }
           '@ | Set-Content -Encoding utf8 'isolated-smoke/lib/build.gradle'
@@ -91,5 +91,5 @@ jobs:
       - name: Check isolated configuration of an explicit rootfs directory scan
         shell: pwsh
         run: |
-          gradle -p isolated-smoke :lib:trivy '-PtrivyScanMode=rootfs' '-PtrivyTarget=.' --isolated-projects --dry-run --no-daemon --stacktrace --warning-mode all
+          gradle -p isolated-smoke :lib:trivy '-PtrivyCommand=rootfs' '-PtrivyTarget=.' --isolated-projects --dry-run --no-daemon --stacktrace --warning-mode all
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

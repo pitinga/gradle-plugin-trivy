@@ -20,20 +20,20 @@ Trivy itself sends normal `INFO` diagnostics to process STDERR. The plugin route
 
 ## `output = '...'` fails as an unknown property
 
-The configuration name is **`outputFile`**, not `output`:
+The configuration name is **`output`**, not `output`:
 
 ~~~groovy
 trivy {
     format = 'json'
-    outputFile = 'build/reports/trivy.json'
+    output = 'build/reports/trivy.json'
 }
 ~~~
 
 One-off Gradle override: `-PtrivyOutput=build/reports/trivy.json`. The report path is relative to the consuming project directory unless absolute.
 
-## Why did the full report disappear from the console after setting outputFile?
+## Why did the full report disappear from the console after setting output?
 
-This is deliberate: Trivy CLI `--output` writes the report to the file. Gradle still shows task/version/scanner diagnostics. Remove `outputFile` or leave it blank to show the report on the console instead.
+This is deliberate: Trivy CLI `--output` writes the report to the file. Gradle still shows task/version/scanner diagnostics. Remove `output` or leave it blank to show the report on the console instead.
 
 ## Is there a custom format, outputStrategy or template option?
 
@@ -41,12 +41,12 @@ No. Version 0.1.4 supports Trivy's **native** `table` and `json` formats only. S
 
 ## Build is successful even though HIGH CVEs were found
 
-`failOnVulnerability = false` is the default. A vulnerability report does **not** fail the build unless the setting is enabled. For a security gate:
+`exitCode = false` is the default. A vulnerability report does **not** fail the build unless the setting is enabled. For a security gate:
 
 ~~~groovy
 trivy {
     severity = 'HIGH,CRITICAL'
-    failOnVulnerability = true
+    exitCode = true
 }
 ~~~
 
