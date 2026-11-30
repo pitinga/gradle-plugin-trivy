@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'io.github.pitinga'
-version = '0.1.4'
+version = '0.1.5'
 
 repositories {
     mavenCentral()
@@ -43,7 +43,7 @@ gradlePlugin {
             id = 'io.github.pitinga.trivy'
             implementationClass = 'io.github.pitinga.trivy.TrivyPlugin'
             displayName = 'Gradle Trivy Plugin'
-            description = 'Install Trivy, build and scan Java/Spring Boot JARs, and generate native table or JSON vulnerability reports with optional UTF-8 output files'
+            description = 'Install verified Trivy, scan Java artifacts or sources, and expose native CLI commands and flags'
             tags.set(['trivy', 'security', 'vulnerability', 'spring-boot', 'java'])
             compatibility(it) {
                 features {

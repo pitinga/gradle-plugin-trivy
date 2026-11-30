@@ -51,7 +51,7 @@ class TrivyInstaller {
             }
         }
 
-        String version = resolveVersion(config.version)
+        String version = resolveVersion(config.trivyVersion)
         String platform = platformId()
         List<Path> roots = [
             gradleHome.toPath().resolve('trivy'),
@@ -129,7 +129,7 @@ class TrivyInstaller {
             if (!platform.startsWith('windows-') && !bin.toFile().setExecutable(true, false)) {
                 throw new GradleException('Unable to mark the Trivy binary executable: ' + bin)
             }
-            Files.writeString(extracted.resolve('.verified'), actual + '  ' + asset + System.lineSeparator(), StandardCharsets.UTF_8)
+            Files.writeString(extracted.resolve('.verified'), hexSha256(bin) + System.lineSeparator(), StandardCharsets.UTF_8)
 
             Files.createDirectories(targetDir.parent)
             if (Files.exists(targetDir)) deleteTree(targetDir) // remove an incomplete prior installation
@@ -145,9 +145,11 @@ class TrivyInstaller {
         }
     }
 
-    private static boolean verified(Path targetDir, Path binary) {
-        Files.isRegularFile(binary, LinkOption.NOFOLLOW_LINKS) &&
-            Files.isRegularFile(targetDir.resolve('.verified'), LinkOption.NOFOLLOW_LINKS)
+    static boolean verified(Path targetDir, Path binary) {
+        Path marker = targetDir.resolve('.verified')
+        if (!Files.isRegularFile(binary, LinkOption.NOFOLLOW_LINKS) || !Files.isRegularFile(marker, LinkOption.NOFOLLOW_LINKS)) return false
+        String expected = Files.readString(marker, StandardCharsets.UTF_8).trim()
+        (expected ==~ /[a-f0-9]{64}/) && hexSha256(binary) == expected
     }
 
     private static void extractBinary(Path archive, Path destination, String binaryName, String platform) {

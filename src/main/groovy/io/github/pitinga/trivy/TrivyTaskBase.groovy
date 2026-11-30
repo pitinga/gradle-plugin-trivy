@@ -37,7 +37,7 @@ abstract class TrivyTaskBase extends DefaultTask {
     protected File resolveExecutable() {
         // Task inputs are snapshots of the extension values configured by the build.
         TrivyExtension options = new TrivyExtension()
-        options.version = trivyVersion.get()
+        options.trivyVersion = trivyVersion.get()
         options.autoInstall = autoInstall.get()
         options.preferInstalled = preferInstalled.get()
         return new TrivyInstaller(gradleHomeDirectory.get().asFile, rootDirectory.get().asFile, logger, options).resolve()

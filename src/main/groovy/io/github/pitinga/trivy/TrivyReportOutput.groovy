@@ -30,9 +30,7 @@ class TrivyReportOutput {
         String path = (requested ?: '').trim()
         if (!path) return null
         // A Trivy output plugin is not a local filename.
-        if (path.startsWith('plugin=')) {
-            throw new GradleException('trivy.outputFile must be a local filename, not a Trivy output plugin')
-        }
+        if (path.startsWith('plugin=')) return null
         File result = new File(path)
         return result.isAbsolute() ? result : new File(projectDirectory, path)
     }
