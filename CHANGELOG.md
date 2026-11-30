@@ -1,3 +1,9 @@
+# 0.1.5 (development)
+
+- Native CLI contract: 131 properties; generic commands and options; no legacy aliases.
+- Keep rootfs/JAR by default and support source scans, native defaults and formats.
+- Revalidate cached executable hash, improve input/report protection and validate real CLI help.
+
 # Changelog
 
 ## 0.1.4 — 2026-11-11

@@ -107,7 +107,7 @@ afterEvaluate {
     void explicitFsDotScansProjectWithoutBuildingJar() {
         writeProject("""
 trivy {
-    scanMode = 'fs'
+    command = 'fs'
     target = '.'
 }
 afterEvaluate {
@@ -165,7 +165,7 @@ afterEvaluate {
     println 'TRIVY_TARGET=' + scan.scanTarget.get()
 }
 """)
-        def result = runGradle('trivy', '--dry-run', '-PtrivyTarget=.', '-PtrivyScanMode=fs')
+        def result = runGradle('trivy', '--dry-run', '-PtrivyTarget=.', '-PtrivyCommand=fs')
         assertTrue(result.output.contains('TRIVY_MODE=fs'))
         assertTrue(result.output.contains('TRIVY_TARGET=.'))
         assertFalse(result.output.contains('TRIVY_TARGET=build/libs/from-dsl.jar'))
@@ -177,7 +177,7 @@ afterEvaluate {
         writeProject("""
 trivy {
     target = '.'
-    scanMode = 'rootfs'
+    command = 'rootfs'
     skipDirs = ['.gradle/trivy', 'build/tmp', '**/node_modules']
 }
 afterEvaluate {

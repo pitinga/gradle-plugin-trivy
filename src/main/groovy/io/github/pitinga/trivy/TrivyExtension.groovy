@@ -1,27 +1,143 @@
 package io.github.pitinga.trivy
 
-/**
- * Groovy DSL configuration for the Trivy Gradle plugin.
- */
+/** Native Trivy flags. Unset flags retain CLI defaults. */
 class TrivyExtension {
-    /** Latest stable release for downloads/cache; an installed PATH binary takes precedence by default. */
-    String version = 'latest'
+    String trivyVersion = 'latest'
     boolean autoInstall = true
     boolean preferInstalled = true
-    boolean failOnVulnerability = false
-
-    /** Keep the published behavior: scan the built bootJar/jar using rootfs. */
-    String scanMode = 'rootfs'
-    /** Empty: build and scan bootJar/jar. Set '.' or a file path for an explicit scan target. */
+    Object command = 'rootfs'
     String target = ''
-    /** Optional Trivy --skip-dirs patterns. Empty by default for built-JAR scans. */
-    List<String> skipDirs = []
-    String scanners = 'vuln'
-    String severity = 'UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL'
-    boolean ignoreUnfixed = false
-
-    /** Use Trivy's native table by default; JSON is also supported. */
-    String format = 'table'
-    /** Empty: console; set path to save native Trivy UTF-8 using --output. */
-    String outputFile = ''
+    List<String> arguments = []
+    Map<String, Object> options = [:]
+    Object all
+    Object ansibleExtraVars
+    Object ansibleInventory
+    Object ansiblePlaybook
+    Object awsRegion
+    Object branch
+    Object burst
+    Object cacert
+    Object cacheBackend
+    Object cacheDir
+    Object cacheTtl
+    Object cfParams
+    Object checkNamespaces
+    Object checksBundle
+    Object checksBundleRepository
+    Object commit
+    Object compliance
+    Object config
+    Object configCheck
+    Object configData
+    Object configFileSchemas
+    Object customHeaders
+    Object dbRepository
+    Object debug
+    Object dependencyTree
+    Object detectionPriority
+    Object disableNodeCollector
+    Object disableTelemetry
+    Object distro
+    Object dockerHost
+    Object downloadDbOnly
+    Object downloadJavaDbOnly
+    Object enableModules
+    Object excludeKinds
+    Object excludeNamespaces
+    Object excludeNodes
+    Object excludeOwned
+    Object exitCode
+    Object exitOnEol
+    Object filePatterns
+    Object format
+    Object generateDefaultConfig
+    Object helmApiVersions
+    Object helmKubeVersion
+    Object helmSet
+    Object helmSetFile
+    Object helmSetString
+    Object helmValues
+    Object help
+    Object ignorePolicy
+    Object ignoreStatus
+    Object ignoreUnfixed
+    Object ignoredLicenses
+    Object ignorefile
+    Object imageConfigScanners
+    Object imageSrc
+    Object includeDeprecatedChecks
+    Object includeDevDeps
+    Object includeKinds
+    Object includeNamespaces
+    Object includeNonFailures
+    Object input
+    Object insecure
+    Object javaDb
+    Object javaDbRepository
+    Object k8sVersion
+    Object kubeconfig
+    Object licenseConfidenceLevel
+    Object licenseFull
+    Object listAllPkgs
+    Object listen
+    Object maxImageSize
+    Object misconfigScanners
+    Object moduleDir
+    Object noProgress
+    Object nodeCollectorImageref
+    Object nodeCollectorNamespace
+    Object offlineScan
+    Object output
+    Object outputPluginArg
+    Object parallel
+    Object password
+    Object passwordStdin
+    Object pkgRelationships
+    Object pkgTypes
+    Object platform
+    Object podmanHost
+    Object qps
+    Object quiet
+    Object rawConfigScanners
+    Object redisCa
+    Object redisCert
+    Object redisKey
+    Object redisTls
+    Object registryToken
+    Object regoErrorLimit
+    Object rekorUrl
+    Object removedPkgs
+    Object renderCause
+    Object report
+    Object sbomSources
+    Object scanCache
+    Object scanners
+    Object secretConfig
+    Object server
+    Object severity
+    Object showSuppressed
+    Object skipCheckUpdate
+    Object skipDbUpdate
+    Object skipDirs
+    Object skipFiles
+    Object skipImages
+    Object skipJavaDbUpdate
+    Object skipVersionCheck
+    Object skipVexRepoUpdate
+    Object tableMode
+    Object tag
+    Object template
+    Object tfExcludeDownloadedModules
+    Object tfVars
+    Object timeout
+    Object token
+    Object tokenHeader
+    Object tolerations
+    Object traceRego
+    Object username
+    Object version
+    Object vex
+    Object vexRepo
+    Object vulnDb
+    Object vulnSeveritySource
 }

@@ -30,26 +30,31 @@ class TrivyPlugin implements Plugin<Project> {
             scan.configure { task ->
                 configureInstaller(task, project, settings)
                 task.workingDirectory.set(project.layout.projectDirectory)
-                task.scanMode.set(project.providers.gradleProperty('trivyScanMode').getOrElse(settings.scanMode))
+                Object command = project.providers.gradleProperty('trivyCommand').getOrElse(TrivyArguments.words(settings.command).join(' '))
+                String mode = TrivyArguments.words(command).join(' ')
+                task.scanMode.set(mode)
                 String requestedTarget = project.providers.gradleProperty('trivyTarget').getOrElse(settings.target ?: '')
+                Map<String, Object> opts = TrivyArguments.options(settings)
+                ['Format':'format','Output':'output','SkipDirs':'skipDirs'].each { suffix, name ->
+                    String supplied = project.providers.gradleProperty('trivy' + suffix).orNull
+                    if (supplied != null) opts[name] = name == 'skipDirs' ? supplied.split(',').collect { it.trim() }.findAll { it } : supplied
+                }
+                boolean implicitArtifact = mode == 'rootfs' && !requestedTarget.trim() &&
+                    settings.arguments.isEmpty() && !opts.input && !TrivyArguments.noTarget(opts)
+                if (mode in ['fs','filesystem','config'] && !requestedTarget.trim() &&
+                    settings.arguments.isEmpty() && !TrivyArguments.noTarget(opts)) requestedTarget = '.'
+                if (implicitArtifact && !opts.containsKey('scanners')) opts.scanners = 'vuln'
                 task.scanTarget.set(requestedTarget)
-                // -PtrivySkipDirs=path1,path2 overrides the DSL list for this invocation.
-                String commandLineSkipDirs = project.providers.gradleProperty('trivySkipDirs').orNull
-                List<String> configuredSkipDirs = commandLineSkipDirs == null
-                    ? new ArrayList<String>(settings.skipDirs ?: [])
-                    : commandLineSkipDirs.split(',').collect { it.trim() }.findAll { !it.isEmpty() }
-                task.skipDirs.set(configuredSkipDirs)
-                task.reportFormat.set(project.providers.gradleProperty('trivyFormat').getOrElse(settings.format))
-                task.reportOutputFile.set(project.providers.gradleProperty('trivyOutput').getOrElse(settings.outputFile ?: ''))
-                task.scanners.set(settings.scanners)
-                task.severity.set(settings.severity)
-                task.ignoreUnfixed.set(settings.ignoreUnfixed)
-                task.failOnVulnerability.set(settings.failOnVulnerability)
-
-                // Preserve the published behavior: an unspecified target builds bootJar (or jar)
-                // and scans the generated archive. Explicit file/directory targets do not
-                // trigger compilation or packaging, including trivy fs . and trivy rootfs .
-                if (!requestedTarget.trim()) {
+                task.extraArguments.set(settings.arguments.collect { it.toString() })
+                task.skipDirs.set(TrivyArguments.values(opts.remove('skipDirs')))
+                task.nativeFlags.set(TrivyArguments.flags(opts))
+                task.reportFormat.set(opts.format?.toString() ?: 'table')
+                task.reportOutputFile.set(opts.output?.toString() ?: '')
+                task.localInputs.set(['input','config','ignorefile','secretConfig','ignorePolicy','template','kubeconfig'].findAll { opts[it] instanceof CharSequence }.collect { opts[it].toString().replaceFirst(/^@/, '') })
+                task.targetless.set(TrivyArguments.noTarget(opts))
+                task.implicitArtifact.set(implicitArtifact)
+                task.portableConsoleAllowed.set(!opts.containsKey('config') && !opts.containsKey('output'))
+                if (implicitArtifact) {
                     def archive = project.tasks.findByName('bootJar') ?: project.tasks.findByName('jar')
                     if (archive instanceof AbstractArchiveTask) {
                         task.artifactFile.set(archive.archiveFile)
@@ -61,7 +66,7 @@ class TrivyPlugin implements Plugin<Project> {
     }
 
     private static void configureInstaller(TrivyTaskBase task, Project project, TrivyExtension options) {
-        task.trivyVersion.set(options.version)
+        task.trivyVersion.set(options.trivyVersion)
         task.autoInstall.set(options.autoInstall)
         task.preferInstalled.set(options.preferInstalled)
         task.gradleHomeDirectory.set(project.gradle.gradleUserHomeDir)

@@ -37,16 +37,17 @@ abstract class TrivyScanTask extends TrivyTaskBase {
     abstract ListProperty<String> getSkipDirs()
 
     @Input
-    abstract Property<String> getScanners()
-
+    abstract ListProperty<String> getNativeFlags()
     @Input
-    abstract Property<String> getSeverity()
-
+    abstract ListProperty<String> getExtraArguments()
     @Input
-    abstract Property<Boolean> getIgnoreUnfixed()
-
+    abstract ListProperty<String> getLocalInputs()
     @Input
-    abstract Property<Boolean> getFailOnVulnerability()
+    abstract Property<Boolean> getTargetless()
+    @Input
+    abstract Property<Boolean> getImplicitArtifact()
+    @Input
+    abstract Property<Boolean> getPortableConsoleAllowed()
 
     @Input
     abstract Property<String> getReportFormat()
@@ -88,125 +89,77 @@ abstract class TrivyScanTask extends TrivyTaskBase {
         new ArrayList<String>(excludes)
     }
 
+    static boolean sameFile(File first, File second) {
+        if (first.canonicalFile == second.canonicalFile) return true
+        if (first.exists() && second.exists()) return Files.isSameFile(first.toPath(), second.toPath())
+        false
+    }
+    static File resolveFile(File base, String name) {
+        File f = new File(name)
+        f.isAbsolute() ? f : new File(base, name)
+    }
     @TaskAction
     void scan() {
         String mode = scanMode.get()
-        if (!(mode in ['rootfs', 'fs'])) {
-            throw new GradleException('trivy.scanMode must be rootfs or fs')
-        }
-
         String requestedTarget = scanTarget.get()
-        boolean defaultArtifact = !requestedTarget?.trim()
         File baseDir = workingDirectory.get().asFile
+        boolean defaultArtifact = implicitArtifact.get()
         if (defaultArtifact) {
             File archive = artifactFile.orNull?.asFile
-            if (archive == null) {
-                throw new GradleException('No bootJar/jar task found. Apply a Java plugin, or configure trivy.target.')
-            }
+            if (archive == null) throw new GradleException('No bootJar/jar task found. Apply Java or configure trivy.target.')
             requestedTarget = archive.absolutePath
         }
-
-        File targetFile = new File(requestedTarget)
-        if (!targetFile.isAbsolute()) {
-            targetFile = new File(baseDir, requestedTarget)
+        boolean local = mode in ['fs','filesystem','rootfs','config']
+        File targetFile = requestedTarget ? resolveFile(baseDir, requestedTarget) : null
+        if (local && targetFile != null && !targetless.get()) {
+            if (!targetFile.exists() || (!targetFile.isFile() && !targetFile.isDirectory()))
+                throw new GradleException('Trivy scan target does not exist or is not a regular file/directory: ' + targetFile)
+            if (mode in ['fs','filesystem'] && targetFile.isFile() && targetFile.name.toLowerCase(Locale.ROOT).endsWith('.jar'))
+                logger.warn('Trivy fs may not detect compiled JAR vulnerabilities. Use rootfs for a packaged JAR.')
         }
-        if (!targetFile.exists()) {
-            throw new GradleException('Trivy scan target does not exist: ' + targetFile.absolutePath +
-                '. Build the artifact first if you specified a JAR.')
-        }
-        if (!targetFile.isFile() && !targetFile.isDirectory()) {
-            throw new GradleException('Trivy scan target is not a regular file or directory: ' + targetFile.absolutePath)
-        }
-        if (mode == 'fs' && targetFile.isFile() && targetFile.name.toLowerCase(Locale.ROOT).endsWith('.jar')) {
-            logger.warn('Trivy fs may not detect vulnerabilities inside compiled JARs. ' +
-                'Use trivy rootfs for a packaged JAR, or fs for project source/dependency metadata.')
-        }
-
-        // Validate format and destination before launching/downloading anything.
-        String chosenFormat = TrivyReportOutput.checkedFormat(reportFormat.get())
+        String chosenFormat = reportFormat.get()
         File userReport = TrivyReportOutput.destination(baseDir, reportOutputFile.get())
-        if (userReport != null && userReport.canonicalFile == targetFile.canonicalFile) {
-            throw new GradleException('Trivy outputFile must not overwrite the scanned target: ' + targetFile.absolutePath)
+        List<String> positional = (requestedTarget ? [requestedTarget] : []) + extraArguments.get()
+        if (userReport != null) {
+            (positional + localInputs.get()).findAll { it }.each { name ->
+                if (sameFile(userReport, resolveFile(baseDir, name)))
+                    throw new GradleException('Trivy output must not overwrite an input: ' + userReport.absolutePath)
+            }
+            ensureParentDirectory(userReport)
         }
-
         File executable = resolveExecutable()
         logVersionHeader(executable)
-        List<String> arguments = [
-            mode, '--scanners', scanners.get(), '--skip-version-check', '--no-progress'
-        ]
-        arguments.addAll(TrivyReportOutput.formatArguments(chosenFormat))
-        arguments.addAll(['--exit-code', failOnVulnerability.get() ? '1' : '0'])
-        if (severity.get().trim()) arguments.addAll(['--severity', severity.get().trim()])
-        if (ignoreUnfixed.get()) arguments.add('--ignore-unfixed')
-
-        List<String> excludedDirs = effectiveSkipDirs(targetFile,
-            rootDirectory.get().asFile, gradleHomeDirectory.get().asFile, skipDirs.get())
-        excludedDirs.each { pattern -> arguments.addAll(['--skip-dirs', pattern]) }
-
-        if (!excludedDirs.isEmpty()) {
-            logger.lifecycle('Skipping Trivy directories: ' + excludedDirs.join(', '))
-        }
-        logger.lifecycle((defaultArtifact ? 'Scanning artifact with Trivy: ' :
-            'Scanning target with Trivy (' + mode + '): ') + targetFile.absolutePath)
-        logger.lifecycle('Report format: ' + chosenFormat +
-            (userReport == null ? ' (console)' : ' | ' + userReport.absolutePath))
-
-        if (userReport != null) {
-            // Preserve native Trivy UTF-8 reports exactly; no console conversion.
-            ensureParentDirectory(userReport)
-            Files.deleteIfExists(userReport.toPath())
-            arguments.addAll(['--output', userReport.absolutePath, requestedTarget])
-            int exitCode = executeTrivy(executable, arguments, baseDir)
-            if (exitCode != 0) {
-                throw new GradleException('Trivy scan exited with code ' + exitCode +
-                    '; report destination: ' + userReport.absolutePath)
-            }
-            if (!userReport.isFile()) {
-                throw new GradleException('Trivy did not create the report: ' + userReport.absolutePath)
-            }
-            logger.lifecycle('Report saved: ' + userReport.absolutePath)
-            return
-        }
-
-        // Unlike Windows codepage changes, a safe ASCII console cannot break
-        // Eclipse, Gradle Tooling API, PowerShell, cmd, or another user's terminal.
-        // The Trivy report is still rendered by Trivy itself, not by a template.
-        // Gradle's stdout transport may be UTF-8 while the Windows console is CP850.
+        List<String> arguments = TrivyArguments.words(mode) + nativeFlags.get()
+        List<String> excluded = local && targetFile != null && !targetless.get() ?
+            effectiveSkipDirs(targetFile, rootDirectory.get().asFile, gradleHomeDirectory.get().asFile, skipDirs.get()) : skipDirs.get()
+        excluded.each { pattern -> arguments.add('--skip-dirs=' + pattern) }
+        if (excluded) logger.lifecycle('Skipping Trivy directories: ' + excluded.join(', '))
+        if (requestedTarget) logger.lifecycle((defaultArtifact ? 'Scanning artifact with Trivy: ' :
+            'Scanning target with Trivy (' + mode + '): ') + (local ? targetFile.absolutePath : requestedTarget))
+        logger.lifecycle('Report format: ' + chosenFormat + (userReport == null ? ' (console)' : ' | ' + userReport.absolutePath))
         boolean windows = System.getProperty('os.name', '').toLowerCase(Locale.ROOT).contains('win')
-        if (!windows) {
-            // On platforms where UTF-8 is the usual console encoding, use exact
-            // native table/json output without intermediary processing.
-            arguments.add(requestedTarget)
-            int exitCode = executeTrivy(executable, arguments, baseDir)
-            if (exitCode != 0) {
-                throw new GradleException('Trivy scan exited with code ' + exitCode)
-            }
-            return
-        }
-
-        // Windows: let Trivy render its native format to a temporary UTF-8 file.
-        // Read it back and present a codepage-independent ASCII representation.
-        // Only the *console* text is adapted; on-disk reports are always original.
-        File temporary = Files.createTempFile('gradle-trivy-report-',
-            chosenFormat == 'json' ? '.json' : '.txt').toFile()
+        boolean portable = windows && portableConsoleAllowed.get() && local && !targetless.get() &&
+            !System.getenv('TRIVY_OUTPUT') && !System.getenv('TRIVY_FORMAT') && !System.getenv('TRIVY_CONFIG') &&
+            !new File(baseDir, 'trivy.yaml').exists() && !new File(baseDir, 'trivy.yml').exists() &&
+            chosenFormat in ['table','json']
+        File temporary = portable ? Files.createTempFile('gradle-trivy-report-', chosenFormat == 'json' ? '.json' : '.txt').toFile() : null
+        List before = userReport?.isFile() ? [userReport.length(), Files.getLastModifiedTime(userReport.toPath())] : null
         try {
-            arguments.addAll(['--output', temporary.absolutePath, requestedTarget])
+            if (temporary != null) arguments.add('--output=' + temporary.absolutePath)
+            if (positional) arguments.addAll(['--'] + positional)
             int exitCode = executeTrivy(executable, arguments, baseDir)
-            if (temporary.isFile()) {
-                // Stream the native Trivy report line-by-line instead of holding a
-                // potentially large JSON/table report in the Gradle daemon heap.
+            if (temporary?.isFile()) {
                 Files.newBufferedReader(temporary.toPath(), java.nio.charset.StandardCharsets.UTF_8).withCloseable { reader ->
                     String line
-                    while ((line = reader.readLine()) != null) {
-                        logger.lifecycle(TrivyReportOutput.portableConsole(chosenFormat, line))
-                    }
+                    while ((line = reader.readLine()) != null) logger.lifecycle(TrivyReportOutput.portableConsole(chosenFormat, line))
                 }
             }
-            if (exitCode != 0) {
-                throw new GradleException('Trivy scan exited with code ' + exitCode)
-            }
+            if (userReport?.isFile() && [userReport.length(), Files.getLastModifiedTime(userReport.toPath())] != before)
+                logger.lifecycle('Report saved: ' + userReport.absolutePath)
+            else if (userReport != null) logger.warn('Report not created or updated: ' + userReport.absolutePath)
+            if (exitCode != 0) throw new GradleException('Trivy exited with code ' + exitCode)
         } finally {
-            Files.deleteIfExists(temporary.toPath())
+            if (temporary != null) Files.deleteIfExists(temporary.toPath())
         }
     }
 
