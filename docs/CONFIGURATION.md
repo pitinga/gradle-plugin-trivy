@@ -22,138 +22,152 @@ trivy {
 
 Run gradle trivy or gradle trivyInstall. Use -PtrivyCommand=fs, -PtrivyTarget=., -PtrivyFormat=json, -PtrivyOutput=build/report.json, -PtrivySkipDirs=build/tmp for invocation overrides. Removed old DSL: scanMode -> command; outputFile -> output; failOnVulnerability -> exitCode; version (installer) -> trivyVersion. Legacy aliases intentionally not retained.
 
+## Plugin properties and defaults
+
+| Property | Type | Default | Behavior |
+|---|---|---|---|
+| trivyVersion | String | `latest` | Requested installed version; pin for reproducible scans. |
+| autoInstall | boolean | `true` | Allow verified download when required. |
+| preferInstalled | boolean | `true` | Prefer a suitable existing executable on PATH. |
+| command | Object | `rootfs` | Native command or command tokens. |
+| target | String | `''` | Implicit target depends on command; rootfs builds/scans JAR, fs scans project directory. |
+| arguments | List | `[]` | Additional positional arguments. |
+| options | Map | `[:]` | Additional native options. |
+
+Native properties below default to unset (null), preserving native configuration and environment. The implicit built-JAR scan sets scanners to vulnerability-only when not otherwise specified by the plugin. Explicit false and zero are forwarded.
+
 ## Native properties
 
-| Property | Flag | Type |
-|---|---|---|
-| all | --all | bool |
-| ansibleExtraVars | --ansible-extra-vars | strings |
-| ansibleInventory | --ansible-inventory | strings |
-| ansiblePlaybook | --ansible-playbook | strings |
-| awsRegion | --aws-region | string |
-| branch | --branch | string |
-| burst | --burst | int |
-| cacert | --cacert | string |
-| cacheBackend | --cache-backend | string |
-| cacheDir | --cache-dir | string |
-| cacheTtl | --cache-ttl | duration |
-| cfParams | --cf-params | strings |
-| checkNamespaces | --check-namespaces | strings |
-| checksBundle | --checks-bundle | bool |
-| checksBundleRepository | --checks-bundle-repository | string |
-| commit | --commit | string |
-| compliance | --compliance | string |
-| config | --config | string |
-| configCheck | --config-check | strings |
-| configData | --config-data | strings |
-| configFileSchemas | --config-file-schemas | strings |
-| customHeaders | --custom-headers | strings |
-| dbRepository | --db-repository | strings |
-| debug | --debug | bool |
-| dependencyTree | --dependency-tree | bool |
-| detectionPriority | --detection-priority | string |
-| disableNodeCollector | --disable-node-collector | bool |
-| disableTelemetry | --disable-telemetry | bool |
-| distro | --distro | string |
-| dockerHost | --docker-host | string |
-| downloadDbOnly | --download-db-only | bool |
-| downloadJavaDbOnly | --download-java-db-only | bool |
-| enableModules | --enable-modules | strings |
-| excludeKinds | --exclude-kinds | strings |
-| excludeNamespaces | --exclude-namespaces | strings |
-| excludeNodes | --exclude-nodes | strings |
-| excludeOwned | --exclude-owned | bool |
-| exitCode | --exit-code | int |
-| exitOnEol | --exit-on-eol | int |
-| filePatterns | --file-patterns | strings |
-| format | --format | string |
-| generateDefaultConfig | --generate-default-config | bool |
-| helmApiVersions | --helm-api-versions | strings |
-| helmKubeVersion | --helm-kube-version | string |
-| helmSet | --helm-set | strings |
-| helmSetFile | --helm-set-file | strings |
-| helmSetString | --helm-set-string | strings |
-| helmValues | --helm-values | strings |
-| help | --help | bool |
-| ignorePolicy | --ignore-policy | string |
-| ignoreStatus | --ignore-status | strings |
-| ignoreUnfixed | --ignore-unfixed | bool |
-| ignoredLicenses | --ignored-licenses | strings |
-| ignorefile | --ignorefile | string |
-| imageConfigScanners | --image-config-scanners | strings |
-| imageSrc | --image-src | strings |
-| includeDeprecatedChecks | --include-deprecated-checks | bool |
-| includeDevDeps | --include-dev-deps | bool |
-| includeKinds | --include-kinds | strings |
-| includeNamespaces | --include-namespaces | strings |
-| includeNonFailures | --include-non-failures | bool |
-| input | --input | string |
-| insecure | --insecure | bool |
-| javaDb | --java-db | bool |
-| javaDbRepository | --java-db-repository | strings |
-| k8sVersion | --k8s-version | string |
-| kubeconfig | --kubeconfig | string |
-| licenseConfidenceLevel | --license-confidence-level | float |
-| licenseFull | --license-full | bool |
-| listAllPkgs | --list-all-pkgs | bool |
-| listen | --listen | string |
-| maxImageSize | --max-image-size | string |
-| misconfigScanners | --misconfig-scanners | strings |
-| moduleDir | --module-dir | string |
-| noProgress | --no-progress | bool |
-| nodeCollectorImageref | --node-collector-imageref | string |
-| nodeCollectorNamespace | --node-collector-namespace | string |
-| offlineScan | --offline-scan | bool |
-| output | --output | string |
-| outputPluginArg | --output-plugin-arg | string |
-| parallel | --parallel | int |
-| password | --password | strings |
-| passwordStdin | --password-stdin | bool |
-| pkgRelationships | --pkg-relationships | strings |
-| pkgTypes | --pkg-types | strings |
-| platform | --platform | string |
-| podmanHost | --podman-host | string |
-| qps | --qps | float |
-| quiet | --quiet | bool |
-| rawConfigScanners | --raw-config-scanners | strings |
-| redisCa | --redis-ca | string |
-| redisCert | --redis-cert | string |
-| redisKey | --redis-key | string |
-| redisTls | --redis-tls | bool |
-| registryToken | --registry-token | string |
-| regoErrorLimit | --rego-error-limit | int |
-| rekorUrl | --rekor-url | string |
-| removedPkgs | --removed-pkgs | bool |
-| renderCause | --render-cause | strings |
-| report | --report | string |
-| sbomSources | --sbom-sources | strings |
-| scanCache | --scan-cache | bool |
-| scanners | --scanners | strings |
-| secretConfig | --secret-config | string |
-| server | --server | string |
-| severity | --severity | strings |
-| showSuppressed | --show-suppressed | bool |
-| skipCheckUpdate | --skip-check-update | bool |
-| skipDbUpdate | --skip-db-update | bool |
-| skipDirs | --skip-dirs | strings |
-| skipFiles | --skip-files | strings |
-| skipImages | --skip-images | bool |
-| skipJavaDbUpdate | --skip-java-db-update | bool |
-| skipVersionCheck | --skip-version-check | bool |
-| skipVexRepoUpdate | --skip-vex-repo-update | bool |
-| tableMode | --table-mode | strings |
-| tag | --tag | string |
-| template | --template | string |
-| tfExcludeDownloadedModules | --tf-exclude-downloaded-modules | bool |
-| tfVars | --tf-vars | strings |
-| timeout | --timeout | duration |
-| token | --token | string |
-| tokenHeader | --token-header | string |
-| tolerations | --tolerations | strings |
-| traceRego | --trace-rego | bool |
-| username | --username | strings |
-| version | --version | bool |
-| vex | --vex | strings |
-| vexRepo | --vex-repo | bool |
-| vulnDb | --vuln-db | bool |
-| vulnSeveritySource | --vuln-severity-source | strings |
+| Property | Flag | Type | Plugin default |
+|---|---|---|---|
+| all | --all | bool | unset |
+| ansibleExtraVars | --ansible-extra-vars | strings | unset |
+| ansibleInventory | --ansible-inventory | strings | unset |
+| ansiblePlaybook | --ansible-playbook | strings | unset |
+| awsRegion | --aws-region | string | unset |
+| branch | --branch | string | unset |
+| burst | --burst | int | unset |
+| cacert | --cacert | string | unset |
+| cacheBackend | --cache-backend | string | unset |
+| cacheDir | --cache-dir | string | unset |
+| cacheTtl | --cache-ttl | duration | unset |
+| cfParams | --cf-params | strings | unset |
+| checkNamespaces | --check-namespaces | strings | unset |
+| checksBundle | --checks-bundle | bool | unset |
+| checksBundleRepository | --checks-bundle-repository | string | unset |
+| commit | --commit | string | unset |
+| compliance | --compliance | string | unset |
+| config | --config | string | unset |
+| configCheck | --config-check | strings | unset |
+| configData | --config-data | strings | unset |
+| configFileSchemas | --config-file-schemas | strings | unset |
+| customHeaders | --custom-headers | strings | unset |
+| dbRepository | --db-repository | strings | unset |
+| debug | --debug | bool | unset |
+| dependencyTree | --dependency-tree | bool | unset |
+| detectionPriority | --detection-priority | string | unset |
+| disableNodeCollector | --disable-node-collector | bool | unset |
+| disableTelemetry | --disable-telemetry | bool | unset |
+| distro | --distro | string | unset |
+| dockerHost | --docker-host | string | unset |
+| downloadDbOnly | --download-db-only | bool | unset |
+| downloadJavaDbOnly | --download-java-db-only | bool | unset |
+| enableModules | --enable-modules | strings | unset |
+| excludeKinds | --exclude-kinds | strings | unset |
+| excludeNamespaces | --exclude-namespaces | strings | unset |
+| excludeNodes | --exclude-nodes | strings | unset |
+| excludeOwned | --exclude-owned | bool | unset |
+| exitCode | --exit-code | int | unset |
+| exitOnEol | --exit-on-eol | int | unset |
+| filePatterns | --file-patterns | strings | unset |
+| format | --format | string | unset |
+| generateDefaultConfig | --generate-default-config | bool | unset |
+| helmApiVersions | --helm-api-versions | strings | unset |
+| helmKubeVersion | --helm-kube-version | string | unset |
+| helmSet | --helm-set | strings | unset |
+| helmSetFile | --helm-set-file | strings | unset |
+| helmSetString | --helm-set-string | strings | unset |
+| helmValues | --helm-values | strings | unset |
+| help | --help | bool | unset |
+| ignorePolicy | --ignore-policy | string | unset |
+| ignoreStatus | --ignore-status | strings | unset |
+| ignoreUnfixed | --ignore-unfixed | bool | unset |
+| ignoredLicenses | --ignored-licenses | strings | unset |
+| ignorefile | --ignorefile | string | unset |
+| imageConfigScanners | --image-config-scanners | strings | unset |
+| imageSrc | --image-src | strings | unset |
+| includeDeprecatedChecks | --include-deprecated-checks | bool | unset |
+| includeDevDeps | --include-dev-deps | bool | unset |
+| includeKinds | --include-kinds | strings | unset |
+| includeNamespaces | --include-namespaces | strings | unset |
+| includeNonFailures | --include-non-failures | bool | unset |
+| input | --input | string | unset |
+| insecure | --insecure | bool | unset |
+| javaDb | --java-db | bool | unset |
+| javaDbRepository | --java-db-repository | strings | unset |
+| k8sVersion | --k8s-version | string | unset |
+| kubeconfig | --kubeconfig | string | unset |
+| licenseConfidenceLevel | --license-confidence-level | float | unset |
+| licenseFull | --license-full | bool | unset |
+| listAllPkgs | --list-all-pkgs | bool | unset |
+| listen | --listen | string | unset |
+| maxImageSize | --max-image-size | string | unset |
+| misconfigScanners | --misconfig-scanners | strings | unset |
+| moduleDir | --module-dir | string | unset |
+| noProgress | --no-progress | bool | unset |
+| nodeCollectorImageref | --node-collector-imageref | string | unset |
+| nodeCollectorNamespace | --node-collector-namespace | string | unset |
+| offlineScan | --offline-scan | bool | unset |
+| output | --output | string | unset |
+| outputPluginArg | --output-plugin-arg | string | unset |
+| parallel | --parallel | int | unset |
+| password | --password | strings | unset |
+| passwordStdin | --password-stdin | bool | unset |
+| pkgRelationships | --pkg-relationships | strings | unset |
+| pkgTypes | --pkg-types | strings | unset |
+| platform | --platform | string | unset |
+| podmanHost | --podman-host | string | unset |
+| qps | --qps | float | unset |
+| quiet | --quiet | bool | unset |
+| rawConfigScanners | --raw-config-scanners | strings | unset |
+| redisCa | --redis-ca | string | unset |
+| redisCert | --redis-cert | string | unset |
+| redisKey | --redis-key | string | unset |
+| redisTls | --redis-tls | bool | unset |
+| registryToken | --registry-token | string | unset |
+| regoErrorLimit | --rego-error-limit | int | unset |
+| rekorUrl | --rekor-url | string | unset |
+| removedPkgs | --removed-pkgs | bool | unset |
+| renderCause | --render-cause | strings | unset |
+| report | --report | string | unset |
+| sbomSources | --sbom-sources | strings | unset |
+| scanCache | --scan-cache | bool | unset |
+| scanners | --scanners | strings | unset |
+| secretConfig | --secret-config | string | unset |
+| server | --server | string | unset |
+| severity | --severity | strings | unset |
+| showSuppressed | --show-suppressed | bool | unset |
+| skipCheckUpdate | --skip-check-update | bool | unset |
+| skipDbUpdate | --skip-db-update | bool | unset |
+| skipDirs | --skip-dirs | strings | unset |
+| skipFiles | --skip-files | strings | unset |
+| skipImages | --skip-images | bool | unset |
+| skipJavaDbUpdate | --skip-java-db-update | bool | unset |
+| skipVersionCheck | --skip-version-check | bool | unset |
+| skipVexRepoUpdate | --skip-vex-repo-update | bool | unset |
+| tableMode | --table-mode | strings | unset |
+| tag | --tag | string | unset |
+| template | --template | string | unset |
+| tfExcludeDownloadedModules | --tf-exclude-downloaded-modules | bool | unset |
+| tfVars | --tf-vars | strings | unset |
+| timeout | --timeout | duration | unset |
+| token | --token | string | unset |
+| tokenHeader | --token-header | string | unset |
+| tolerations | --tolerations | strings | unset |
+| traceRego | --trace-rego | bool | unset |
+| username | --username | strings | unset |
+| version | --version | bool | unset |
+| vex | --vex | strings | unset |
+| vexRepo | --vex-repo | bool | unset |
+| vulnDb | --vuln-db | bool | unset |
+| vulnSeveritySource | --vuln-severity-source | strings | unset |
