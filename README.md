@@ -5,7 +5,7 @@ Plugin ID: io.github.pitinga.trivy. Native CLI contract baseline: Trivy 0.76.2, 
 ```groovy
 plugins {
     id 'java'
-    id 'io.github.pitinga.trivy' version '0.1.5'
+    id 'io.github.pitinga.trivy' version '0.1.6'
 }
 trivy {
     trivyVersion = 'latest'
@@ -28,7 +28,7 @@ Run gradle trivy or gradle trivyInstall. Use -PtrivyCommand=fs, -PtrivyTarget=.,
 |---|---|---|---|
 | trivyVersion | String | `latest` | Requested installed version; pin for reproducible scans. |
 | autoInstall | boolean | `true` | Allow verified download when required. |
-| preferInstalled | boolean | `true` | Prefer a suitable existing executable on PATH. |
+| preferInstalled | boolean | `true` | Prefer an existing executable on PATH; a pinned version must match its reported CLI version, otherwise use the managed cache/download. With `latest`, retain PATH precedence. |
 | command | Object | `rootfs` | Native command or command tokens. |
 | target | String | `''` | Implicit target depends on command; rootfs builds/scans JAR, fs scans project directory. |
 | arguments | List | `[]` | Additional positional arguments. |
@@ -171,3 +171,9 @@ Native properties below default to unset (null), preserving native configuration
 | vexRepo | --vex-repo | bool | unset |
 | vulnDb | --vuln-db | bool | unset |
 | vulnSeveritySource | --vuln-severity-source | strings | unset |
+
+### Credential handling
+
+Prefer native Trivy environment variables such as `TRIVY_PASSWORD`, `TRIVY_REGISTRY_TOKEN` and `TRIVY_TOKEN`, injected by the CI secret manager at execution time. Do not expand them in the Gradle build script. The plugin inherits the process environment without adding these values to its task inputs or native command arguments. Existing DSL credential options remain supported without configuration cache, with a warning. When configuration cache is active (including Isolated Projects), explicit credential options fail before the plugin assigns the native arguments, even in configuration-cache warning mode. Use environment credentials instead. This is defense in depth, not a guarantee that arbitrary user build logic, Gradle diagnostics, native CLI arguments or Trivy logging cannot expose secrets. Avoid direct credentials and verbose logging on sensitive scans. Protect the configuration cache and its encryption key, and do not archive either when they may contain secrets.
+
+Explicit `customHeaders` values are also treated as credential-bearing, because they may contain authorization headers. Use the native `TRIVY_CUSTOM_HEADERS` environment variable when appropriate. Gradle can retain a failed configuration record; this guard prevents assigning known credential flags to task state, not arbitrary serialization by user build logic. A repeated failed invocation must remain fail-closed. The regression tests check normal diagnostics, not decrypted Gradle cache internals.

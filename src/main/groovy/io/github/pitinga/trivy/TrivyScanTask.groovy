@@ -36,7 +36,8 @@ abstract class TrivyScanTask extends TrivyTaskBase {
     @Input
     abstract ListProperty<String> getSkipDirs()
 
-    @Input
+    // Always-executed task: avoid exposing credential-bearing native arguments as Gradle inputs.
+    @Internal
     abstract ListProperty<String> getNativeFlags()
     @Input
     abstract ListProperty<String> getExtraArguments()

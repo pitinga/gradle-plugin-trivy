@@ -66,6 +66,83 @@ class TrivyArguments {
         }
         result
     }
+    // Native StringSlice flags accept CSV as well as repeated options. Extract paths
+    // without modifying the arguments sent to Trivy, including quoted CSV paths.
+    static List<String> csvPaths(String raw) {
+        if (!raw) return []
+        List<String> result = []
+        StringBuilder field = new StringBuilder()
+        boolean quoted = false
+        boolean closed = false
+        for (int i = 0; i < raw.length(); i++) {
+            char ch = raw.charAt(i)
+            if (quoted) {
+                if (ch == '"') {
+                    if (i + 1 < raw.length() && raw.charAt(i + 1) == '"') {
+                        field.append('"')
+                        i++
+                    } else {
+                        quoted = false
+                        closed = true
+                    }
+                } else {
+                    field.append(ch)
+                }
+            } else if (ch == ',') {
+                result.add(field.toString())
+                field.setLength(0)
+                closed = false
+            } else if (ch == '"' && field.length() == 0 && !closed) {
+                quoted = true
+            } else if (closed || ch == '"') {
+                throw new GradleException('Invalid CSV in Trivy file option')
+            } else {
+                field.append(ch)
+            }
+        }
+        if (quoted) throw new GradleException('Invalid CSV in Trivy file option')
+        result.add(field.toString())
+        return result.findAll { it }
+    }
+
+    static List<String> localInputPaths(Map opts) {
+        List<String> scalar = ['input','config','ignorefile','secretConfig','ignorePolicy','template',
+            'kubeconfig','cacert','redisCa','redisCert','redisKey']
+        List<String> multiple = ['helmValues','helmSetFile','ansibleInventory','ansiblePlaybook',
+            'ansibleExtraVars','tfVars','configFileSchemas','configCheck','configData']
+        Set<String> result = new LinkedHashSet<>()
+        scalar.each { name ->
+            if (opts[name] instanceof CharSequence) {
+                String raw = opts[name].toString()
+                if (name != 'template' || raw.startsWith('@')) result.add(raw.replaceFirst(/^@/, ''))
+                // Preserve the previous conservative check for inline templates, too.
+                if (name == 'template' && !raw.startsWith('@')) result.add(raw)
+            }
+        }
+        multiple.each { name ->
+            values(opts[name]).each { raw ->
+                csvPaths(raw).each { entry ->
+                    String candidate = entry
+                    if (name == 'helmSetFile') {
+                        int separator = entry.indexOf('=')
+                        candidate = separator >= 0 ? entry.substring(separator + 1) : entry
+                    }
+                    if (name != 'ansibleExtraVars' || candidate.startsWith('@')) {
+                        result.add(candidate.replaceFirst(/^@/, ''))
+                    }
+                }
+            }
+        }
+        result.findAll { it }.toList()
+    }
+
+    static boolean hasExplicitCredentials(Map opts) {
+        ['password','registryToken','token','username','customHeaders'].any { name ->
+            Object value = opts[name]
+            value != null && value != '' && (!(value instanceof Collection) || !value.isEmpty())
+        }
+    }
+
     static boolean noTarget(Map opts) {
         ['help','version','generateDefaultConfig','downloadDbOnly','downloadJavaDbOnly'].any {
             opts[it]?.toString()?.equalsIgnoreCase('true')

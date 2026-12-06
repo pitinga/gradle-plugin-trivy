@@ -30,6 +30,84 @@ ${extraConfiguration}
     }
 
     @Test
+    void explicitCredentialsFailBeforeCacheSerializationEvenInWarningMode() {
+        String password = 'fixture-' + UUID.randomUUID()
+        String token = 'fixture-' + UUID.randomUUID()
+        String header = 'fixture-' + UUID.randomUUID()
+        writeProject("""
+trivy {
+    password = ['${password}']
+    options = ['registry-token': '${token}', 'custom-headers': ['Authorization: Bearer ${header}']]
+}
+""")
+        for (String mode : ['fail', 'warn']) {
+            def failure = GradleRunner.create().withProjectDir(testProjectDir.toFile()).withPluginClasspath()
+                .withArguments('trivy', '--dry-run', '--offline', '--configuration-cache', '--configuration-cache-problems=' + mode)
+                .buildAndFail()
+            assertTrue(failure.output.contains('Direct Trivy credentials are not supported with configuration cache'))
+            assertFalse(failure.output.contains(password), 'Password must not appear in normal failure diagnostics')
+            assertFalse(failure.output.contains(token), 'Token must not appear in normal failure diagnostics')
+            assertFalse(failure.output.contains(header), 'Header must not appear in normal failure diagnostics')
+            // Gradle can cache a failed graph. Verify the same invocation still fails
+            // closed, regardless of whether Gradle reuses that failure record.
+            def repeated = GradleRunner.create().withProjectDir(testProjectDir.toFile()).withPluginClasspath()
+                .withArguments('trivy', '--dry-run', '--offline', '--configuration-cache', '--configuration-cache-problems=' + mode)
+                .buildAndFail()
+            assertTrue(repeated.output.contains('Direct Trivy credentials are not supported with configuration cache'))
+            for (String secret : [password, token, header]) assertFalse(repeated.output.contains(secret))
+        }
+        def compatible = runGradle('trivy', '--dry-run', '--no-configuration-cache')
+        assertTrue(compatible.output.contains('Direct Trivy credentials may appear in build diagnostics'))
+        assertFalse(compatible.output.contains(password))
+        assertFalse(compatible.output.contains(token))
+        assertFalse(compatible.output.contains(header))
+    }
+
+    @Test
+    void customHeadersAloneAreRejectedWithConfigurationCache() {
+        String header = 'fixture-' + UUID.randomUUID()
+        writeProject("""
+trivy {
+    customHeaders = ['Authorization: Bearer ${header}']
+}
+""")
+        def result = GradleRunner.create().withProjectDir(testProjectDir.toFile()).withPluginClasspath()
+            .withArguments('trivy', '--dry-run', '--offline', '--configuration-cache')
+            .buildAndFail()
+        assertTrue(result.output.contains('Direct Trivy credentials are not supported with configuration cache'))
+        assertFalse(result.output.contains(header))
+    }
+
+    @Test
+    void credentialBearingNativeFlagsAreNotDeclaredTaskInputs() {
+        assertNotNull(TrivyScanTask.getMethod('getNativeFlags').getAnnotation(org.gradle.api.tasks.Internal))
+        assertNull(TrivyScanTask.getMethod('getNativeFlags').getAnnotation(org.gradle.api.tasks.Input))
+        assertTrue(TrivyArguments.hasExplicitCredentials([password: ['fixture-secret']]))
+        assertTrue(TrivyArguments.hasExplicitCredentials([registryToken: 'fixture-token']))
+        assertTrue(TrivyArguments.hasExplicitCredentials([token: 'fixture-token']))
+        assertTrue(TrivyArguments.hasExplicitCredentials([customHeaders: ['Authorization: Bearer fixture']]))
+        assertFalse(TrivyArguments.hasExplicitCredentials([customHeaders: []]))
+        assertFalse(TrivyArguments.hasExplicitCredentials([password: [], severity: 'HIGH']))
+        assertFalse(TrivyArguments.hasExplicitCredentials([passwordStdin: true]))
+    }
+
+    @Test
+    void protectsAdditionalNativeFileOptionsAndAliases() {
+        def opts = [cacert: 'ca.pem', redisKey: 'redis.key', helmValues: ['"values,prod.yaml",extra.yaml'],
+            helmSetFile: ['key=payload.txt'], ansibleExtraVars: ['@vars.yml'], tfVars: ['terraform.tfvars'],
+            configFileSchemas: ['schema.json'], template: '@report.tpl']
+        assertEquals(['report.tpl','ca.pem','redis.key','values,prod.yaml','extra.yaml','payload.txt',
+            'vars.yml','terraform.tfvars','schema.json'] as Set, TrivyArguments.localInputPaths(opts) as Set)
+        def input = testProjectDir.resolve('ca.pem')
+        java.nio.file.Files.writeString(input, 'protected')
+        assertTrue(TrivyScanTask.sameFile(input.toFile(), TrivyScanTask.resolveFile(testProjectDir.toFile(), './ca.pem')))
+        def link = testProjectDir.resolve('hardlink.pem')
+        java.nio.file.Files.createLink(link, input)
+        assertTrue(TrivyScanTask.sameFile(link.toFile(), input.toFile()))
+        assertThrows(RuntimeException) { TrivyArguments.csvPaths('"unclosed') }
+    }
+
+    @Test
     void loadsPluginVersionFromItsOwnPackagedMetadata() {
         String version = TrivyTaskBase.pluginArtifactVersion()
         assertNotEquals('unknown', version, 'The plugin artifact version must be embedded into its resources')

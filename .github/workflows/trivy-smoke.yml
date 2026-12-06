@@ -1,11 +1,12 @@
 name: Trivy installer integration smoke
 
 on:
+  workflow_call:
   workflow_dispatch:
-  pull_request:
-  push:
-    paths:
-      - '.github/workflows/trivy-smoke.yml'
+
+
+permissions:
+  contents: read
 
 jobs:
   install:
@@ -15,12 +16,12 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
         with:
           gradle-version: '9.9.0'
           cache-provider: basic
@@ -106,3 +107,57 @@ jobs:
         run: gradle -p smoke trivy --isolated-projects --no-daemon --warning-mode all --stacktrace
       - name: Repeat real scan with Isolated Projects configuration cache
         run: gradle -p smoke trivy --isolated-projects --no-daemon --warning-mode all --stacktrace
+
+      - name: Environment credentials do not invalidate configuration cache or appear in normal logs
+        shell: pwsh
+        run: |
+          # Use a real local secret-only scan, not rootfs --version. The latter
+          # is not a portable native invocation across Trivy subcommands.
+          New-Item -ItemType Directory -Force -Path smoke/credential-fixture | Out-Null
+          Set-Content -Path smoke/credential-fixture/sample.txt -Value 'non-sensitive local test fixture'
+          Add-Content smoke/build.gradle @'
+          trivy {
+              command = 'fs'
+              target = 'credential-fixture'
+              scanners = 'secret'
+              skipVersionCheck = true
+              disableTelemetry = true
+          }
+          '@
+          $names = @('TRIVY_USERNAME','TRIVY_PASSWORD','TRIVY_REGISTRY_TOKEN','TRIVY_TOKEN','TRIVY_CUSTOM_HEADERS')
+          $synthetic = [System.Collections.Generic.List[string]]::new()
+          try {
+            for ($i = 1; $i -le 2; $i++) {
+              foreach ($name in $names) {
+                $value = 'fixture-' + [guid]::NewGuid().ToString()
+                $synthetic.Add($value)
+                if ($name -eq 'TRIVY_CUSTOM_HEADERS') { $value = 'Authorization: Bearer ' + $value }
+                Set-Item "Env:$name" $value
+              }
+              gradle -p smoke trivy --no-daemon --configuration-cache --info --stacktrace *> credential-check.log
+              $status = $LASTEXITCODE
+              $log = Get-Content credential-check.log -Raw
+              # Check all generated values before printing any diagnostics.
+              # Never publish the original log when an assertion fails.
+              $safe = $log
+              $exposed = $false
+              foreach ($value in $synthetic) {
+                if ($log.Contains($value)) { $exposed = $true }
+                $safe = $safe.Replace($value, '[REDACTED]')
+              }
+              if ($exposed) { throw 'Synthetic environment credential was exposed in logs' }
+              if ($status -ne 0) {
+                Write-Host $safe
+                throw "Credential environment smoke failed (exit $status)"
+              }
+              if ($log -notmatch 'Scanning target with Trivy \(fs\):') { throw 'Expected real local filesystem scan' }
+              if ($i -eq 2 -and $log -notmatch 'Reusing configuration cache') {
+                Write-Host $safe
+                throw 'Environment credential rotation must not invalidate configuration cache'
+              }
+              Write-Host "Environment credential check $i passed; no synthetic values in logs"
+            }
+          } finally {
+            foreach ($name in $names) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
+            Remove-Item credential-check.log -ErrorAction SilentlyContinue
+          }
