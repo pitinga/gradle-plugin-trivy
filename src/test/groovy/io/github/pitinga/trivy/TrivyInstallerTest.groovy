@@ -201,4 +201,51 @@ class TrivyInstallerTest {
             assertEquals(managed.toFile(), installer.resolve(bin.toString()))
         } finally { dir.toFile().deleteDir() }
     }
+
+    @Test
+    void rejectsDuplicateOrConflictingOfficialChecksums() {
+        String asset = 'trivy_fixture.tar.gz'
+        String first = ('a' * 64) + '  ' + asset + '\n'
+        assertEquals('a' * 64, TrivyInstaller.checksumFor(first, asset))
+        for (String hash : ['a' * 64, 'b' * 64]) {
+            def failure = assertThrows(RuntimeException) {
+                TrivyInstaller.checksumFor(first + hash + ' *' + asset + '\n', asset)
+            }
+            assertTrue(failure.message.contains('Duplicate official SHA-256'), failure.message)
+        }
+    }
+
+    @Test
+    void permissionDeniedSharedCacheFallsBackToVerifiedProjectCache() {
+        def files = java.nio.file.Files
+        def dir = files.createTempDirectory('trivy-permission-test')
+        def shared = null
+        def original = null
+        try {
+            org.junit.jupiter.api.Assumptions.assumeTrue(files.getFileStore(dir).supportsFileAttributeView('posix'))
+            def home = files.createDirectory(dir.resolve('home'))
+            def project = files.createDirectory(dir.resolve('project'))
+            shared = files.createDirectory(home.resolve('trivy'))
+            def managedDir = project.resolve('.gradle/trivy/0.76.2').resolve(TrivyInstaller.platformId())
+            files.createDirectories(managedDir)
+            def managed = managedDir.resolve('trivy')
+            files.writeString(managed, 'verified fixture')
+            String hash = java.security.MessageDigest.getInstance('SHA-256').digest('verified fixture'.getBytes('UTF-8')).encodeHex().toString()
+            files.writeString(managedDir.resolve('.verified'), hash)
+            original = files.getPosixFilePermissions(shared)
+            files.setPosixFilePermissions(shared, java.nio.file.attribute.PosixFilePermissions.fromString('r-x------'))
+            // Privileged users may bypass mode bits; do not perform a network download.
+            boolean denied = false
+            try { files.createFile(shared.resolve('probe')) }
+            catch (java.nio.file.AccessDeniedException ignored) { denied = true }
+            org.junit.jupiter.api.Assumptions.assumeTrue(denied, 'Shared-cache write must be denied by the OS')
+            def cfg = new TrivyExtension(trivyVersion: '0.76.2', autoInstall: true, preferInstalled: false)
+            def installer = new TrivyInstaller(home.toFile(), project.toFile(), org.gradle.api.logging.Logging.getLogger(TrivyInstaller), cfg)
+            assertEquals(managed.toFile(), installer.resolve(''))
+            assertFalse(files.exists(shared.resolve('.install.lock')))
+        } finally {
+            if (shared != null && original != null) files.setPosixFilePermissions(shared, original)
+            dir.toFile().deleteDir()
+        }
+    }
 }
