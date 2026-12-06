@@ -65,6 +65,32 @@ class TrivyInstallerTest {
         } finally { dir.toFile().deleteDir() }
     }
     @Test
+    void zipExtractionBoundsExecutableAndLeavesUnrelatedFilesUntouched() {
+        def dir = java.nio.file.Files.createTempDirectory('trivy-zip-test')
+        try {
+            def archive = dir.resolve('release.zip')
+            def output = java.nio.file.Files.createDirectory(dir.resolve('output'))
+            byte[] bytes = [1, 2, 3, 4] as byte[]
+            new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(archive)).withCloseable { zip ->
+                zip.putNextEntry(new java.util.zip.ZipEntry('unrelated.txt'))
+                zip.write(new byte[100])
+                zip.closeEntry()
+                zip.putNextEntry(new java.util.zip.ZipEntry('trivy.exe'))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+            assertThrows(RuntimeException) { TrivyInstaller.extractZipBinary(archive, output, 'trivy.exe', 3L) }
+            assertFalse(java.nio.file.Files.exists(output.resolve('trivy.exe')))
+            TrivyInstaller.extractZipBinary(archive, output, 'trivy.exe', 4L)
+            assertArrayEquals(bytes, java.nio.file.Files.readAllBytes(output.resolve('trivy.exe')))
+            assertFalse(java.nio.file.Files.exists(output.resolve('unrelated.txt')))
+            assertThrows(Exception) { TrivyInstaller.extractZipBinary(archive, output, 'trivy.exe', 4L) }
+            assertArrayEquals(bytes, java.nio.file.Files.readAllBytes(output.resolve('trivy.exe')))
+            assertThrows(RuntimeException) { TrivyInstaller.extractZipBinary(archive, output, 'missing.exe', 4L) }
+        } finally { dir.toFile().deleteDir() }
+    }
+
+    @Test
     void boundsDownloadStreamingAndRejectsTruncation() {
         byte[] bytes = [1, 2, 3, 4] as byte[]
         def output = new ByteArrayOutputStream()

@@ -8,6 +8,8 @@
 
 ## 0.1.6
 
+- Bound Windows executable extraction using ZIP entry size and actual streamed bytes; preserve unrelated files and clean partial output.
+
 - Reject explicit credential-bearing custom headers when configuration cache is active; verify repeated failure and normal log non-disclosure.
 
 - Stream release archives directly to a bounded staging file before SHA-256 verification.
