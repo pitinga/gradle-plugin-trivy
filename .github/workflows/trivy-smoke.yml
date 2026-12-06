@@ -106,3 +106,31 @@ jobs:
         run: gradle -p smoke trivy --isolated-projects --no-daemon --warning-mode all --stacktrace
       - name: Repeat real scan with Isolated Projects configuration cache
         run: gradle -p smoke trivy --isolated-projects --no-daemon --warning-mode all --stacktrace
+
+      - name: Environment credentials do not invalidate configuration cache or appear in normal logs
+        shell: pwsh
+        run: |
+          Add-Content smoke/build.gradle @'
+          trivy {
+              version = true
+          }
+          '@
+          try {
+            for ($i = 1; $i -le 2; $i++) {
+              $env:TRIVY_PASSWORD = 'fixture-' + [guid]::NewGuid().ToString()
+              $env:TRIVY_REGISTRY_TOKEN = 'fixture-' + [guid]::NewGuid().ToString()
+              $env:TRIVY_TOKEN = 'fixture-' + [guid]::NewGuid().ToString()
+              gradle -p smoke trivy --no-daemon --configuration-cache --info *> credential-check.log
+              $status = $LASTEXITCODE
+              $log = Get-Content credential-check.log -Raw
+              foreach ($value in @($env:TRIVY_PASSWORD,$env:TRIVY_REGISTRY_TOKEN,$env:TRIVY_TOKEN)) {
+                if ($log.Contains($value)) { throw 'Synthetic environment credential was exposed in logs' }
+              }
+              if ($status -ne 0) { throw "Credential environment smoke failed (exit $status)" }
+              if ($i -eq 2 -and $log -notmatch 'Reusing configuration cache') { throw 'Environment credential rotation must not invalidate configuration cache' }
+              Write-Host "Environment credential check $i passed; no synthetic values in logs"
+            }
+          } finally {
+            Remove-Item Env:TRIVY_PASSWORD, Env:TRIVY_REGISTRY_TOKEN, Env:TRIVY_TOKEN -ErrorAction SilentlyContinue
+            Remove-Item credential-check.log -ErrorAction SilentlyContinue
+          }

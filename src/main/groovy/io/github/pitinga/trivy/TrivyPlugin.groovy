@@ -1,10 +1,16 @@
 package io.github.pitinga.trivy
 
+import org.gradle.api.GradleException
+import org.gradle.api.configuration.BuildFeatures
+import javax.inject.Inject
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.tasks.bundling.AbstractArchiveTask
 
-class TrivyPlugin implements Plugin<Project> {
+abstract class TrivyPlugin implements Plugin<Project> {
+    @Inject
+    abstract BuildFeatures getBuildFeatures()
+
     @Override
     void apply(Project project) {
         TrivyExtension settings = project.extensions.create('trivy', TrivyExtension)
@@ -47,13 +53,15 @@ class TrivyPlugin implements Plugin<Project> {
                 task.scanTarget.set(requestedTarget)
                 task.extraArguments.set(settings.arguments.collect { it.toString() })
                 task.skipDirs.set(TrivyArguments.values(opts.remove('skipDirs')))
-                task.nativeFlags.set(TrivyArguments.flags(opts))
                 if (TrivyArguments.hasExplicitCredentials(opts)) {
-                    // Direct credentials can still be serialized by configuration cache even
-                    // when the task property is internal. Do not retain/reuse such entries.
-                    task.notCompatibleWithConfigurationCache('Explicit Trivy credentials; use native TRIVY_* environment variables instead')
+                    // Reject before creating credential-bearing task state. Merely opting
+                    // out of cache reuse is not sufficient on every supported Gradle version.
+                    if (buildFeatures.configurationCache.active.get()) {
+                        throw new GradleException('Direct Trivy credentials are not supported with configuration cache. Use native TRIVY_* environment variables, or disable configuration cache.')
+                    }
                     task.logger.warn('Direct Trivy credentials may appear in build diagnostics. Prefer native TRIVY_* environment variables.')
                 }
+                task.nativeFlags.set(TrivyArguments.flags(opts))
                 task.reportFormat.set(opts.format?.toString() ?: 'table')
                 task.reportOutputFile.set(opts.output?.toString() ?: '')
                 task.localInputs.set(TrivyArguments.localInputPaths(opts))

@@ -30,6 +30,32 @@ ${extraConfiguration}
     }
 
     @Test
+    void explicitCredentialsFailBeforeCacheSerializationEvenInWarningMode() {
+        String password = 'fixture-' + UUID.randomUUID()
+        String token = 'fixture-' + UUID.randomUUID()
+        writeProject("""
+trivy {
+    password = ['${password}']
+    option('registry-token', '${token}')
+}
+""")
+        for (String mode : ['fail', 'warn']) {
+            def failure = GradleRunner.create().withProjectDir(testProjectDir.toFile()).withPluginClasspath()
+                .withArguments('trivy', '--dry-run', '--offline', '--configuration-cache', '--configuration-cache-problems=' + mode)
+                .buildAndFail()
+            assertTrue(failure.output.contains('Direct Trivy credentials are not supported with configuration cache'))
+            assertFalse(failure.output.contains(password), 'Password must not appear in normal failure diagnostics')
+            assertFalse(failure.output.contains(token), 'Token must not appear in normal failure diagnostics')
+            assertFalse(failure.output.contains('Configuration cache entry stored'))
+            assertFalse(failure.output.contains('Reusing configuration cache'))
+        }
+        def compatible = runGradle('trivy', '--dry-run', '--no-configuration-cache')
+        assertTrue(compatible.output.contains('Direct Trivy credentials may appear in build diagnostics'))
+        assertFalse(compatible.output.contains(password))
+        assertFalse(compatible.output.contains(token))
+    }
+
+    @Test
     void credentialBearingNativeFlagsAreNotDeclaredTaskInputs() {
         assertNotNull(TrivyScanTask.getMethod('getNativeFlags').getAnnotation(org.gradle.api.tasks.Internal))
         assertNull(TrivyScanTask.getMethod('getNativeFlags').getAnnotation(org.gradle.api.tasks.Input))
