@@ -6,6 +6,13 @@
 
 # Changelog
 
+## 0.1.6
+
+- Stream release archives directly to a bounded staging file before SHA-256 verification.
+- Enforce the extraction process deadline without waiting for diagnostic output EOF.
+- Add regression tests for bounded streaming, truncation, process timeout and verbose output.
+- Correct troubleshooting examples and version references.
+
 ## 0.1.4 — 2026-11-11
 
 - **Native Trivy reports:** replace the custom ASCII-only vulnerability template with Trivy's built-in `table` (new default) and `json` formats; the obsolete `outputStrategy` laboratory option is not included.

@@ -5,7 +5,7 @@ Plugin ID: io.github.pitinga.trivy. Native CLI contract baseline: Trivy 0.76.2, 
 ```groovy
 plugins {
     id 'java'
-    id 'io.github.pitinga.trivy' version '0.1.5'
+    id 'io.github.pitinga.trivy' version '0.1.6'
 }
 trivy {
     trivyVersion = 'latest'

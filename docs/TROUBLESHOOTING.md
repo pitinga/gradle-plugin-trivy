@@ -1,10 +1,10 @@
-# Troubleshooting — Gradle Trivy Plugin 0.1.4
+# Troubleshooting — Gradle Trivy Plugin 0.1.6
 
 [README](../README.md) · [Configuration](CONFIGURATION.md) · [Examples](EXAMPLES.md)
 
 ## Trivy table characters are corrupt in Windows, Eclipse, or PowerShell
 
-Version **0.1.4** uses Trivy's **native table** format. Without a report file, Windows console output is automatically adapted to readable ASCII borders (`+`, `-`, `|`) to avoid incompatible legacy code pages. **No `chcp`, PowerShell output encoding, Eclipse preference or environment change is required.**
+Version **0.1.6** uses Trivy's **native table** format. Without a report file, Windows console output is automatically adapted to readable ASCII borders (`+`, `-`, `|`) to avoid incompatible legacy code pages. **No `chcp`, PowerShell output encoding, Eclipse preference or environment change is required.**
 
 A native UTF-8 report file preserves Trivy's Unicode borders:
 
@@ -12,15 +12,15 @@ A native UTF-8 report file preserves Trivy's Unicode borders:
 .\gradlew trivy '-PtrivyOutput=build/reports/trivy-table.txt'
 ~~~
 
-If you see Unicode/mojibake in the console, confirm the plugin version banner reads `Gradle Trivy Plugin : 0.1.4` and that you are not inadvertently loading an older Portal release or stale source checkout.
+If you see Unicode/mojibake in the console, confirm the plugin version banner reads `Gradle Trivy Plugin : 0.1.6` and that you are not inadvertently loading an older Portal release or stale source checkout.
 
 ## INFO appears in red in Eclipse
 
-Trivy itself sends normal `INFO` diagnostics to process STDERR. The plugin routes `INFO` and `DEBUG` through normal Gradle lifecycle messages; `WARN`, `ERROR` and unknown STDERR are still diagnostic. A nonzero Trivy exit code remains a failure. If you see red INFO lines, verify the 0.1.4 version banner.
+Trivy itself sends normal `INFO` diagnostics to process STDERR. The plugin routes `INFO` and `DEBUG` through normal Gradle lifecycle messages; `WARN`, `ERROR` and unknown STDERR are still diagnostic. A nonzero Trivy exit code remains a failure. If you see red INFO lines, verify the 0.1.6 version banner.
 
 ## `output = '...'` fails as an unknown property
 
-The configuration name is **`output`**, not `output`:
+Use the current **`output`** property:
 
 ~~~groovy
 trivy {
@@ -37,16 +37,16 @@ This is deliberate: Trivy CLI `--output` writes the report to the file. Gradle s
 
 ## Is there a custom format, outputStrategy or template option?
 
-No. Version 0.1.4 supports Trivy's **native** `table` and `json` formats only. Set `format = 'table'` (default) or `format = 'json'`. The previous custom template and experimental `outputStrategy` options are not part of the current plugin.
+Use the native Trivy `format` and `template` options when supported by the selected CLI and command. The former custom report renderer and experimental `outputStrategy` are not part of the current plugin.
 
 ## Build is successful even though HIGH CVEs were found
 
-`exitCode = false` is the default. A vulnerability report does **not** fail the build unless the setting is enabled. For a security gate:
+`exitCode = 0` is the default. A vulnerability report does **not** fail the build unless the setting is enabled. For a security gate:
 
 ~~~groovy
 trivy {
     severity = 'HIGH,CRITICAL'
-    exitCode = true
+    exitCode = 1
 }
 ~~~
 
@@ -80,13 +80,13 @@ Without an explicit target, the plugin automatically depends on `bootJar` or `ja
 
 When scanning a directory, the plugin automatically excludes its own managed Trivy binary cache if physically located under that directory. You may additionally configure `skipDirs = ['.gradle/trivy']`. For the default single-JAR scan, no cache directory exclusion is needed.
 
-## `version = 'latest'` still uses an older installed Trivy
+## `trivyVersion = 'latest'` still uses an older installed Trivy
 
 The default `preferInstalled = true` gives priority to the CLI on PATH. To force the requested latest stable Trivy download/cache, use:
 
 ~~~groovy
 trivy {
-    version = 'latest'
+    trivyVersion = 'latest'
     preferInstalled = false
 }
 ~~~
