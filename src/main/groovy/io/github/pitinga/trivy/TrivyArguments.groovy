@@ -137,7 +137,7 @@ class TrivyArguments {
     }
 
     static boolean hasExplicitCredentials(Map opts) {
-        ['password','registryToken','token','username'].any { name ->
+        ['password','registryToken','token','username','customHeaders'].any { name ->
             Object value = opts[name]
             value != null && value != '' && (!(value instanceof Collection) || !value.isEmpty())
         }

@@ -33,10 +33,11 @@ ${extraConfiguration}
     void explicitCredentialsFailBeforeCacheSerializationEvenInWarningMode() {
         String password = 'fixture-' + UUID.randomUUID()
         String token = 'fixture-' + UUID.randomUUID()
+        String header = 'fixture-' + UUID.randomUUID()
         writeProject("""
 trivy {
     password = ['${password}']
-    options = ['registry-token': '${token}']
+    options = ['registry-token': '${token}', 'custom-headers': ['Authorization: Bearer ${header}']]
 }
 """)
         for (String mode : ['fail', 'warn']) {
@@ -46,13 +47,35 @@ trivy {
             assertTrue(failure.output.contains('Direct Trivy credentials are not supported with configuration cache'))
             assertFalse(failure.output.contains(password), 'Password must not appear in normal failure diagnostics')
             assertFalse(failure.output.contains(token), 'Token must not appear in normal failure diagnostics')
-            assertFalse(failure.output.contains('Configuration cache entry stored'))
-            assertFalse(failure.output.contains('Reusing configuration cache'))
+            assertFalse(failure.output.contains(header), 'Header must not appear in normal failure diagnostics')
+            // Gradle can cache a failed graph. Verify the same invocation still fails
+            // closed, regardless of whether Gradle reuses that failure record.
+            def repeated = GradleRunner.create().withProjectDir(testProjectDir.toFile()).withPluginClasspath()
+                .withArguments('trivy', '--dry-run', '--offline', '--configuration-cache', '--configuration-cache-problems=' + mode)
+                .buildAndFail()
+            assertTrue(repeated.output.contains('Direct Trivy credentials are not supported with configuration cache'))
+            for (String secret : [password, token, header]) assertFalse(repeated.output.contains(secret))
         }
         def compatible = runGradle('trivy', '--dry-run', '--no-configuration-cache')
         assertTrue(compatible.output.contains('Direct Trivy credentials may appear in build diagnostics'))
         assertFalse(compatible.output.contains(password))
         assertFalse(compatible.output.contains(token))
+        assertFalse(compatible.output.contains(header))
+    }
+
+    @Test
+    void customHeadersAloneAreRejectedWithConfigurationCache() {
+        String header = 'fixture-' + UUID.randomUUID()
+        writeProject("""
+trivy {
+    customHeaders = ['Authorization: Bearer ${header}']
+}
+""")
+        def result = GradleRunner.create().withProjectDir(testProjectDir.toFile()).withPluginClasspath()
+            .withArguments('trivy', '--dry-run', '--offline', '--configuration-cache')
+            .buildAndFail()
+        assertTrue(result.output.contains('Direct Trivy credentials are not supported with configuration cache'))
+        assertFalse(result.output.contains(header))
     }
 
     @Test
@@ -62,6 +85,8 @@ trivy {
         assertTrue(TrivyArguments.hasExplicitCredentials([password: ['fixture-secret']]))
         assertTrue(TrivyArguments.hasExplicitCredentials([registryToken: 'fixture-token']))
         assertTrue(TrivyArguments.hasExplicitCredentials([token: 'fixture-token']))
+        assertTrue(TrivyArguments.hasExplicitCredentials([customHeaders: ['Authorization: Bearer fixture']]))
+        assertFalse(TrivyArguments.hasExplicitCredentials([customHeaders: []]))
         assertFalse(TrivyArguments.hasExplicitCredentials([password: [], severity: 'HIGH']))
         assertFalse(TrivyArguments.hasExplicitCredentials([passwordStdin: true]))
     }

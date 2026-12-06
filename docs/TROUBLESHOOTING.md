@@ -120,4 +120,4 @@ The default scanner is `vuln`. With the native Trivy formats, additional Trivy s
 - Gradle 10 is untested.
 - The plugin does not automatically aggregate all projects or scan container registries/images.
 - SHA-256 verification against official release checksums verifies archive integrity, not independent cryptographic signing.
-- Verified cached executable files are not re-hashed on every task execution.
+Cached executables are re-hashed when resolved to verify their integrity.

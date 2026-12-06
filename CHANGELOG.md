@@ -8,6 +8,8 @@
 
 ## 0.1.6
 
+- Reject explicit credential-bearing custom headers when configuration cache is active; verify repeated failure and normal log non-disclosure.
+
 - Stream release archives directly to a bounded staging file before SHA-256 verification.
 - Enforce the extraction process deadline without waiting for diagnostic output EOF.
 - Add regression tests for bounded streaming, truncation, process timeout and verbose output.
