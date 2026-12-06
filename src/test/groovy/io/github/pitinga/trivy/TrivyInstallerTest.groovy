@@ -165,4 +165,40 @@ class TrivyInstallerTest {
             assertArrayEquals(bytes, java.nio.file.Files.readAllBytes(output.resolve('trivy')))
         } finally { dir.toFile().deleteDir() }
     }
+
+    @Test
+    void pathSelectionAndPinnedMismatchUseVerifiedManagedCache() {
+        org.junit.jupiter.api.Assumptions.assumeFalse(System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('win'))
+        def dir = java.nio.file.Files.createTempDirectory('trivy-path-test')
+        try {
+            def home = java.nio.file.Files.createDirectory(dir.resolve('home'))
+            def project = java.nio.file.Files.createDirectory(dir.resolve('project'))
+            def bin = java.nio.file.Files.createDirectory(dir.resolve('bin'))
+            def installed = bin.resolve('trivy')
+            java.nio.file.Files.writeString(installed, '#!/bin/sh\nprintf "Version: 0.76.2\\n"\n')
+            assertTrue(installed.toFile().setExecutable(true))
+            def cached = home.resolve('trivy/0.76.2').resolve(TrivyInstaller.platformId())
+            java.nio.file.Files.createDirectories(cached)
+            def managed = cached.resolve('trivy')
+            java.nio.file.Files.writeString(managed, 'verified fixture')
+            String hash = java.security.MessageDigest.getInstance('SHA-256').digest('verified fixture'.getBytes('UTF-8')).encodeHex().toString()
+            java.nio.file.Files.writeString(cached.resolve('.verified'), hash)
+            def cfg = new TrivyExtension(trivyVersion: '0.76.2', autoInstall: false, preferInstalled: true)
+            def installer = new TrivyInstaller(home.toFile(), project.toFile(), org.gradle.api.logging.Logging.getLogger(TrivyInstaller), cfg)
+            assertEquals(installed.toFile(), installer.resolve(bin.toString()))
+            java.nio.file.Files.writeString(installed, '#!/bin/sh\nprintf "Version: 0.0.1\\n"\n')
+            assertEquals(managed.toFile(), installer.resolve(bin.toString()))
+            java.nio.file.Files.writeString(installed, '#!/bin/sh\nexit 1\n')
+            assertEquals(managed.toFile(), installer.resolve(bin.toString()))
+            cfg.trivyVersion = 'latest'
+            assertEquals(installed.toFile(), installer.resolve(bin.toString()))
+            cfg.trivyVersion = '0.76.2'
+            cfg.preferInstalled = false
+            assertEquals(managed.toFile(), installer.resolve(bin.toString()))
+            cfg.preferInstalled = true
+            assertTrue(installed.toFile().setExecutable(false))
+            assertNull(TrivyInstaller.onPath(bin.toString()))
+            assertEquals(managed.toFile(), installer.resolve(bin.toString()))
+        } finally { dir.toFile().deleteDir() }
+    }
 }
