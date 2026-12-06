@@ -14,6 +14,7 @@ abstract class TrivyPlugin implements Plugin<Project> {
     @Override
     void apply(Project project) {
         TrivyExtension settings = project.extensions.create('trivy', TrivyExtension)
+        final boolean configurationCacheActive = getBuildFeatures().configurationCache.active.get()
 
         def install = project.tasks.register('trivyInstall', TrivyInstallTask) { task ->
             task.group = 'verification'
@@ -30,11 +31,11 @@ abstract class TrivyPlugin implements Plugin<Project> {
         // Task actions consume only their explicitly configured properties.
         project.afterEvaluate {
             install.configure { task ->
-                configureInstaller(task, project, settings)
+                TrivyPlugin.configureInstaller(task, project, settings)
             }
 
             scan.configure { task ->
-                configureInstaller(task, project, settings)
+                TrivyPlugin.configureInstaller(task, project, settings)
                 task.workingDirectory.set(project.layout.projectDirectory)
                 Object command = project.providers.gradleProperty('trivyCommand').getOrElse(TrivyArguments.words(settings.command).join(' '))
                 String mode = TrivyArguments.words(command).join(' ')
@@ -56,7 +57,7 @@ abstract class TrivyPlugin implements Plugin<Project> {
                 if (TrivyArguments.hasExplicitCredentials(opts)) {
                     // Reject before creating credential-bearing task state. Merely opting
                     // out of cache reuse is not sufficient on every supported Gradle version.
-                    if (buildFeatures.configurationCache.active.get()) {
+                    if (configurationCacheActive) {
                         throw new GradleException('Direct Trivy credentials are not supported with configuration cache. Use native TRIVY_* environment variables, or disable configuration cache.')
                     }
                     task.logger.warn('Direct Trivy credentials may appear in build diagnostics. Prefer native TRIVY_* environment variables.')
@@ -79,7 +80,7 @@ abstract class TrivyPlugin implements Plugin<Project> {
         }
     }
 
-    private static void configureInstaller(TrivyTaskBase task, Project project, TrivyExtension options) {
+    static void configureInstaller(TrivyTaskBase task, Project project, TrivyExtension options) {
         task.trivyVersion.set(options.trivyVersion)
         task.autoInstall.set(options.autoInstall)
         task.preferInstalled.set(options.preferInstalled)
