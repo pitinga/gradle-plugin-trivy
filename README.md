@@ -28,7 +28,7 @@ Run gradle trivy or gradle trivyInstall. Use -PtrivyCommand=fs, -PtrivyTarget=.,
 |---|---|---|---|
 | trivyVersion | String | `latest` | Requested installed version; pin for reproducible scans. |
 | autoInstall | boolean | `true` | Allow verified download when required. |
-| preferInstalled | boolean | `true` | Prefer a suitable existing executable on PATH. |
+| preferInstalled | boolean | `true` | Prefer an existing executable on PATH; a pinned version must match its reported CLI version, otherwise use the managed cache/download. With `latest`, retain PATH precedence. |
 | command | Object | `rootfs` | Native command or command tokens. |
 | target | String | `''` | Implicit target depends on command; rootfs builds/scans JAR, fs scans project directory. |
 | arguments | List | `[]` | Additional positional arguments. |

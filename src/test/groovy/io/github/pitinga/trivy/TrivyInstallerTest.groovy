@@ -13,6 +13,16 @@ class TrivyInstallerTest {
     }
 
     @Test
+    void pinnedVersionRequiresExactCliMatch() {
+        assertTrue(TrivyInstaller.versionMatches('v0.76.2', 'Version: 0.76.2\n'))
+        assertFalse(TrivyInstaller.versionMatches('0.76.2', 'Version: 0.76.1\n'))
+        assertFalse(TrivyInstaller.versionMatches('0.76.2', 'Version: 0.76.2-rc1\n'))
+        assertFalse(TrivyInstaller.versionMatches('0.76.2', 'invalid output'))
+        assertEquals('latest', TrivyInstaller.validateRequestedVersion('latest'))
+        assertThrows(RuntimeException) { TrivyInstaller.validateRequestedVersion('not-a-version') }
+    }
+
+    @Test
     void correctOfficialAssetNames() {
         assertEquals('trivy_0.76.2_windows-64bit.zip', TrivyInstaller.archiveName('0.76.2', 'windows-amd64'))
         assertEquals('trivy_0.76.2_Linux-64bit.tar.gz', TrivyInstaller.archiveName('0.76.2', 'linux-amd64'))
