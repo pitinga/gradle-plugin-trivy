@@ -36,7 +36,7 @@ ${extraConfiguration}
         writeProject("""
 trivy {
     password = ['${password}']
-    option('registry-token', '${token}')
+    options = ['registry-token': '${token}']
 }
 """)
         for (String mode : ['fail', 'warn']) {
