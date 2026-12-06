@@ -30,6 +30,22 @@ ${extraConfiguration}
     }
 
     @Test
+    void protectsAdditionalNativeFileOptionsAndAliases() {
+        def opts = [cacert: 'ca.pem', redisKey: 'redis.key', helmValues: ['"values,prod.yaml",extra.yaml'],
+            helmSetFile: ['key=payload.txt'], ansibleExtraVars: ['@vars.yml'], tfVars: ['terraform.tfvars'],
+            configFileSchemas: ['schema.json'], template: '@report.tpl']
+        assertEquals(['report.tpl','ca.pem','redis.key','values,prod.yaml','extra.yaml','payload.txt',
+            'vars.yml','terraform.tfvars','schema.json'] as Set, TrivyArguments.localInputPaths(opts) as Set)
+        def input = testProjectDir.resolve('ca.pem')
+        java.nio.file.Files.writeString(input, 'protected')
+        assertTrue(TrivyScanTask.sameFile(input.toFile(), TrivyScanTask.resolveFile(testProjectDir.toFile(), './ca.pem')))
+        def link = testProjectDir.resolve('hardlink.pem')
+        java.nio.file.Files.createLink(link, input)
+        assertTrue(TrivyScanTask.sameFile(link.toFile(), input.toFile()))
+        assertThrows(RuntimeException) { TrivyArguments.csvPaths('"unclosed') }
+    }
+
+    @Test
     void loadsPluginVersionFromItsOwnPackagedMetadata() {
         String version = TrivyTaskBase.pluginArtifactVersion()
         assertNotEquals('unknown', version, 'The plugin artifact version must be embedded into its resources')

@@ -50,7 +50,7 @@ class TrivyPlugin implements Plugin<Project> {
                 task.nativeFlags.set(TrivyArguments.flags(opts))
                 task.reportFormat.set(opts.format?.toString() ?: 'table')
                 task.reportOutputFile.set(opts.output?.toString() ?: '')
-                task.localInputs.set(['input','config','ignorefile','secretConfig','ignorePolicy','template','kubeconfig'].findAll { opts[it] instanceof CharSequence }.collect { opts[it].toString().replaceFirst(/^@/, '') })
+                task.localInputs.set(TrivyArguments.localInputPaths(opts))
                 task.targetless.set(TrivyArguments.noTarget(opts))
                 task.implicitArtifact.set(implicitArtifact)
                 task.portableConsoleAllowed.set(!opts.containsKey('config') && !opts.containsKey('output'))
