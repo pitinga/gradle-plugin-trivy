@@ -136,6 +136,13 @@ class TrivyArguments {
         result.findAll { it }.toList()
     }
 
+    static boolean hasExplicitCredentials(Map opts) {
+        ['password','registryToken','token','username'].any { name ->
+            Object value = opts[name]
+            value != null && value != '' && (!(value instanceof Collection) || !value.isEmpty())
+        }
+    }
+
     static boolean noTarget(Map opts) {
         ['help','version','generateDefaultConfig','downloadDbOnly','downloadJavaDbOnly'].any {
             opts[it]?.toString()?.equalsIgnoreCase('true')

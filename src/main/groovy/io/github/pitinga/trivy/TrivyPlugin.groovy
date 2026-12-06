@@ -48,6 +48,12 @@ class TrivyPlugin implements Plugin<Project> {
                 task.extraArguments.set(settings.arguments.collect { it.toString() })
                 task.skipDirs.set(TrivyArguments.values(opts.remove('skipDirs')))
                 task.nativeFlags.set(TrivyArguments.flags(opts))
+                if (TrivyArguments.hasExplicitCredentials(opts)) {
+                    // Direct credentials can still be serialized by configuration cache even
+                    // when the task property is internal. Do not retain/reuse such entries.
+                    task.notCompatibleWithConfigurationCache('Explicit Trivy credentials; use native TRIVY_* environment variables instead')
+                    task.logger.warn('Direct Trivy credentials may appear in build diagnostics. Prefer native TRIVY_* environment variables.')
+                }
                 task.reportFormat.set(opts.format?.toString() ?: 'table')
                 task.reportOutputFile.set(opts.output?.toString() ?: '')
                 task.localInputs.set(TrivyArguments.localInputPaths(opts))

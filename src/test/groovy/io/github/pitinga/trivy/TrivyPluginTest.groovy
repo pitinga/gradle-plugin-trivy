@@ -30,6 +30,17 @@ ${extraConfiguration}
     }
 
     @Test
+    void credentialBearingNativeFlagsAreNotDeclaredTaskInputs() {
+        assertNotNull(TrivyScanTask.getMethod('getNativeFlags').getAnnotation(org.gradle.api.tasks.Internal))
+        assertNull(TrivyScanTask.getMethod('getNativeFlags').getAnnotation(org.gradle.api.tasks.Input))
+        assertTrue(TrivyArguments.hasExplicitCredentials([password: ['fixture-secret']]))
+        assertTrue(TrivyArguments.hasExplicitCredentials([registryToken: 'fixture-token']))
+        assertTrue(TrivyArguments.hasExplicitCredentials([token: 'fixture-token']))
+        assertFalse(TrivyArguments.hasExplicitCredentials([password: [], severity: 'HIGH']))
+        assertFalse(TrivyArguments.hasExplicitCredentials([passwordStdin: true]))
+    }
+
+    @Test
     void protectsAdditionalNativeFileOptionsAndAliases() {
         def opts = [cacert: 'ca.pem', redisKey: 'redis.key', helmValues: ['"values,prod.yaml",extra.yaml'],
             helmSetFile: ['key=payload.txt'], ansibleExtraVars: ['@vars.yml'], tfVars: ['terraform.tfvars'],

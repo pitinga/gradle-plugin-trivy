@@ -171,3 +171,7 @@ Native properties below default to unset (null), preserving native configuration
 | vexRepo | --vex-repo | bool | unset |
 | vulnDb | --vuln-db | bool | unset |
 | vulnSeveritySource | --vuln-severity-source | strings | unset |
+
+### Credential handling
+
+Prefer native Trivy environment variables such as `TRIVY_PASSWORD`, `TRIVY_REGISTRY_TOKEN` and `TRIVY_TOKEN`, injected by the CI secret manager at execution time. Do not expand them in the Gradle build script. The plugin inherits the process environment without adding these values to its task inputs or native command arguments. Existing DSL credential options remain supported for compatibility, but explicit credential options mark the scan task incompatible with configuration-cache reuse and emit a warning. This is defense in depth, not a guarantee that direct DSL credentials cannot be serialized temporarily or exposed by Gradle diagnostics, native CLI arguments, user-supplied build logic or Trivy logging. Avoid direct credentials and verbose logging on sensitive scans. Protect the configuration cache and its encryption key, and do not archive either when they may contain secrets.
