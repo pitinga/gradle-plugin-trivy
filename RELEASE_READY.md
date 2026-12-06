@@ -1,3 +1,3 @@
-# Gradle Trivy Plugin v0.1.5 — GitHub release
+# Release readiness
 
-Native CLI contract: 131 properties, generic commands and native defaults, retained default rootfs JAR scan, fs source scan, SHA-256 cache revalidation, report path protection. Merge only after all PR CI checks pass. The GitHub release is authorized; Portal publication is a separate manual operation. See RELEASE_NOTES_0.1.5.md.
+Release readiness is determined by the complete Gradle CI result for the selected main commit, not by editing this file. See [RELEASING.md](RELEASING.md). Historical release notes remain historical; no Portal authorization transfers to a new version.

@@ -1,70 +1,42 @@
-name: Release Gradle Trivy Plugin v0.1.5
+name: GitHub Release
 
 on:
-  push:
-    branches: [main]
-    paths: [RELEASE_READY.md]
+  workflow_run:
+    workflows: [Gradle CI]
+    types: [completed]
   workflow_dispatch:
+    inputs:
+      approved_run_id:
+        description: Successful Gradle CI run ID for the current main commit
+        required: true
+        type: string
 
 permissions:
-  contents: read
+  contents: write
+  actions: read
 
 concurrency:
-  group: gradle-plugin-release-v0.1.5
+  group: github-release-${{ github.repository }}
   cancel-in-progress: false
 
 jobs:
-  verify:
-    name: Test and validate release metadata
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: '9.9.0'
-          cache-provider: basic
-      - name: Confirm stable release version
-        shell: bash
-        run: grep -q "^version = '0.1.5'$" build.gradle
-      - name: Test, validate plugin and build publication metadata
-        run: gradle --no-daemon clean test validatePlugins publishToMavenLocal --warning-mode all
-
   release:
-    name: Publish GitHub v0.1.5 release
-    needs: verify
-    if: github.ref == 'refs/heads/main'
-    permissions:
-      contents: write
+    if: >-
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          persist-credentials: true
-      - name: Create annotated tag and GitHub release
-        shell: bash
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+      - name: Release only the CI-approved artifact
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          if gh release view v0.1.5 >/dev/null 2>&1; then
-            echo 'GitHub release v0.1.5 already exists.'
-            exit 0
-          fi
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          if git ls-remote --exit-code --tags origin refs/tags/v0.1.5 >/dev/null 2>&1; then
-            git fetch origin refs/tags/v0.1.5:refs/tags/v0.1.5
-            test "$(git rev-list -n 1 v0.1.5)" = "$(git rev-parse HEAD)" || { echo 'Existing tag points to a different commit'; exit 1; }
-          else
-            git tag -a v0.1.5 -m 'Gradle Trivy Plugin v0.1.5'
-            git push origin refs/tags/v0.1.5
-          fi
-          gh release create v0.1.5 --verify-tag \
-            --title 'Gradle Trivy Plugin v0.1.5' \
-            --notes-file RELEASE_NOTES_0.1.5.md
-
+          APPROVED_RUN_ID: ${{ github.event.workflow_run.id || inputs.approved_run_id }}
+        run: python3 tools/release-contract.py release "$APPROVED_RUN_ID"
